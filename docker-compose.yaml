@@ -1,0 +1,103 @@
+version: '3'
+services:
+  # zookeeper:
+  #   image: zookeeper:latest
+  #   ports: [ "2181:2181" ]
+  #   environment: [ "ALLOW_ANONYMOUS_LOGIN=yes" ]
+  #   networks:
+  #     - kafka-net`
+  kafka:
+    image: apache/kafka:latest
+    hostname: broker
+    container_name: broker
+    ports: [ "9092:9092" ]
+    environment:
+      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+      - ALLOW_PLAINTEXT_LISTENER=yes
+      - KAFKA_BROKER_ID=1
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://broker:29092,PLAINTEXT_HOST://broker:29092
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0
+      - KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1
+      - KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_NODE_ID=1
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:29093
+      - KAFKA_LISTENERS=PLAINTEXT://broker:29092,CONTROLLER://broker:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      - LISTENERS=PLAINTEXT://broker:29092,CONTROLLER://broker:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_LOG_DIRS=/tmp/kraft-combined-logs
+      - CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk
+    #depends_on: [ zookeeper ]
+    networks:
+      - kafka-net
+    healthcheck:
+      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "broker:29092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  mongodb:
+    image: mongo:latest
+    ports: [ "27017:27017" ]
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - kafka-net
+    healthcheck:
+      test: ["CMD", "mongo", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  producer-1:
+    build: .
+    environment:
+      - APP_ROLE=PRODUCER
+      - INSTANCE_ID=Producer1
+      - KAFKA_BOOTSTRAP_SERVERS=broker:9092
+    depends_on: [ kafka ]
+    networks:
+      - kafka-net
+
+  consumer-1:
+    build: .
+    environment:
+      - APP_ROLE=CONSUMER
+      - INSTANCE_ID=Consumer1
+      - KAFKA_BOOTSTRAP_SERVERS=broker:9092
+      - MONGO_URI=mongodb://mongodb:27017
+    depends_on: [ kafka, mongodb ]
+    networks:
+      - kafka-net
+  
+  consumer-2:
+    build: .
+    environment:
+      - APP_ROLE=CONSUMER
+      - INSTANCE_ID=Consumer2
+      - KAFKA_BOOTSTRAP_SERVERS=broker:9092
+      - MONGO_URI=mongodb://mongodb:27017
+    depends_on: [ kafka, mongodb ]
+    networks:
+      - kafka-net
+
+  consumer-3:
+    build: .
+    environment:
+      - APP_ROLE=CONSUMER
+      - INSTANCE_ID=Consumer3
+      - KAFKA_BOOTSTRAP_SERVERS=broker:9092
+      - MONGO_URI=mongodb://mongodb:27017
+    depends_on: [ kafka, mongodb ]
+    networks:
+      - kafka-net
+
+volumes:
+  mongo-data:
+
+networks:
+  kafka-net:
+    driver: bridge
