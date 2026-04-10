@@ -54,7 +54,7 @@ Kafka_consumer_producer/
    ```sh
    docker-compose up --build
    ```
-   This will start Zookeeper, Kafka, MongoDB, one Producer, and one Consumer.
+   This will start Kafka, MongoDB, Producer, and Consumer.
 
 2. **Scale Producers/Consumers:**
    Edit `docker-compose.yaml` to add more producer/consumer services as needed.
